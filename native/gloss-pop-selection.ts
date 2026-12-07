@@ -1,4 +1,5 @@
 import { editor, type IPosition, type ISelection } from 'monaco-editor'
+import { bindMarkup, languageChanged, t } from './i18n.js'
 import {
   getEngineLabel,
   getModelSecrets,
@@ -263,13 +264,13 @@ export function attachGlossPop(source: editor.IStandaloneCodeEditor): () => void
     if (!currentTranslationText) return
     try {
       await navigator.clipboard.writeText(currentTranslationText)
-      copyButton.textContent = '已复制'
+      copyButton.textContent = t('已复制')
       window.clearTimeout(copyResetTimer)
       copyResetTimer = window.setTimeout(() => {
-        copyButton.textContent = '复制译文'
+        copyButton.textContent = t('复制译文')
       }, 1500)
     } catch {
-      copyButton.textContent = '复制失败'
+      copyButton.textContent = t('复制失败')
     }
   })
 
@@ -314,7 +315,7 @@ export function attachGlossPop(source: editor.IStandaloneCodeEditor): () => void
     cardEngineBar.replaceChildren()
     const caption = document.createElement('span')
     caption.className = 'text-muted-foreground'
-    caption.textContent = '换引擎：'
+    caption.textContent = t('换引擎：')
     cardEngineBar.append(caption)
     for (const option of availableOptions) {
       const btn = createActionButton(option.label)
@@ -394,8 +395,8 @@ export function attachGlossPop(source: editor.IStandaloneCodeEditor): () => void
     activeSnapshot = snapshot
     label.textContent = `Gloss Pop · ${getEngineLabel(effectiveEngineId, config)}`
     original.textContent = snapshot.text
-    translation.textContent = '正在翻译…'
-    copyButton.textContent = '复制译文'
+    translation.textContent = t('正在翻译…')
+    copyButton.textContent = t('复制译文')
     copyButton.disabled = true
     copyButton.style.opacity = '0.5'
     renderCardEngineBar(effectiveEngineId)
@@ -428,7 +429,7 @@ export function attachGlossPop(source: editor.IStandaloneCodeEditor): () => void
     void translateWithEngine(snapshot.text, effectiveEngineId, pending.signal, currentId).then(
       ({ translated }) => show(translated, true),
       (error: unknown) => {
-        show(error instanceof Error ? error.message : '翻译失败。', false)
+        show(t(error instanceof Error ? error.message : '翻译失败。'), false)
       }
     )
     return true
@@ -508,7 +509,7 @@ export function attachGlossPop(source: editor.IStandaloneCodeEditor): () => void
     const translateActions = readyOptions.map((option, index) =>
       source.addAction({
         id: `gloss-pop.translate.${option.id}`,
-        label: `翻译选区 · ${option.label}`,
+        label: `${t('翻译选区')} · ${option.label}`,
         precondition: 'editorHasSelection',
         contextMenuGroupId: 'navigation',
         contextMenuOrder: 50 + index,
@@ -524,7 +525,7 @@ export function attachGlossPop(source: editor.IStandaloneCodeEditor): () => void
     )
     const settingsAction = source.addAction({
       id: 'gloss-pop.open-settings',
-      label: 'Gloss Pop · 翻译与引擎配置',
+      label: t('Gloss Pop · 翻译与引擎配置'),
       contextMenuGroupId: 'navigation',
       contextMenuOrder: 50 + readyOptions.length,
       run: () => {
@@ -569,7 +570,15 @@ export function attachGlossPop(source: editor.IStandaloneCodeEditor): () => void
     if (quickAnchor) hideQuickBar()
   }
 
-  void refreshMenu()
+  const updateQuickMarkup = bindMarkup(quickBar)
+  const updatePanelMarkup = bindMarkup(panel)
+  const updateLanguage = () => {
+    updateQuickMarkup()
+    updatePanelMarkup()
+    void refreshMenu()
+  }
+  updateLanguage()
+  window.addEventListener(languageChanged, updateLanguage)
   window.addEventListener(settingsChangedEvent, refreshMenu)
   container.addEventListener('keydown', onKeyDown, true)
   container.addEventListener('pointerdown', onEditorPointerDown, true)
@@ -607,6 +616,7 @@ export function attachGlossPop(source: editor.IStandaloneCodeEditor): () => void
     window.clearTimeout(selectionTimer)
     window.clearTimeout(copyResetTimer)
     window.removeEventListener(settingsChangedEvent, refreshMenu)
+    window.removeEventListener(languageChanged, updateLanguage)
     for (const action of menuActions) action.dispose()
     container.removeEventListener('keydown', onKeyDown, true)
     container.removeEventListener('pointerdown', onEditorPointerDown, true)

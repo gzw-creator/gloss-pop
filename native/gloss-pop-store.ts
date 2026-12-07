@@ -1,4 +1,7 @@
 import iconUrl from './gloss-pop-icon.png'
+import { selectLanguage } from './languages.js'
+import { bindMarkup, createLanguageSelect, setUiLanguage, t, uiLanguageKey } from './i18n.js'
+import { createModelTools, type ModelToolInput } from './model-tools.js'
 import { defaultEndpoint, modelEndpoint, translateSelection, translationEndpoint } from './gloss-pop-translation.mjs'
 
 export const shortcutSettingKey = 'gloss-pop.selection-shortcut'
@@ -38,6 +41,7 @@ export interface EngineOption {
 }
 
 export type ModelSecretsBridge = {
+  inspectModel(input: ModelToolInput): Promise<{ models?: string[]; error?: string }>
   hasModelKey(url: string, engineId?: string): Promise<boolean>
   saveModelKey(url: string, key: string, engineId?: string): Promise<void>
   deleteModelKey?(engineId: string): Promise<void>
@@ -512,6 +516,22 @@ export function openGlossPopManagerModal(onClose?: () => void): void {
   const engineFormMsg = document.createElement('span')
   engineFormMsg.setAttribute('role', 'status')
   engineFormMsg.style.fontSize = '12px'
+  const modelTools = createModelTools({
+    read: () => ({
+      url: newEngineUrl.value.trim(),
+      modelName: newEngineModel.value.trim(),
+      key: newEngineKey.value,
+      engineId: editingEngineId ?? undefined,
+      disableThinking: newDisableThinking.checked
+    }),
+    request: (input) => getModelSecrets()?.inspectModel(input) ??
+      Promise.reject(new Error(t('当前 Orca 构建未提供加密存储。'))),
+    model: newEngineModel,
+    status: engineFormMsg
+  })
+  for (const input of [newEngineUrl, newEngineKey]) {
+    input.addEventListener('input', modelTools.reset)
+  }
 
   engineFormFooter.append(saveEngineBtn, cancelEngineBtn, engineFormMsg)
   engineForm.append(
@@ -521,24 +541,27 @@ export function openGlossPopManagerModal(onClose?: () => void): void {
     makeField('服务 URL', newEngineUrl),
     newKeyField,
     newThinkingField,
+    modelTools.root,
     engineFormFooter
   )
 
   function syncNewEngineTypeFields(): void {
     const isOpenAI = newEngineType.value === 'openai'
+    modelTools.setVisible(isOpenAI)
     newModelField.hidden = !isOpenAI
     newModelField.style.display = isOpenAI ? 'block' : 'none'
     newKeyField.hidden = !isOpenAI
     newKeyField.style.display = isOpenAI ? 'block' : 'none'
     newThinkingField.hidden = !isOpenAI
     newThinkingField.style.display = isOpenAI ? 'flex' : 'none'
-    newEngineUrl.placeholder = isOpenAI
+    newEngineUrl.placeholder = t(isOpenAI
       ? '例如 https://api.openai.com/v1 或 http://127.0.0.1:8000/v1'
-      : '例如 http://127.0.0.1:5000'
+      : '例如 http://127.0.0.1:5000')
   }
   newEngineType.addEventListener('change', syncNewEngineTypeFields)
 
   async function showEngineForm(existing?: CustomEngine): Promise<void> {
+    modelTools.reset()
     editingEngineId = existing?.id ?? null
     engineFormMsg.textContent = ''
     newEngineType.value = existing?.type ?? 'openai'
@@ -546,7 +569,7 @@ export function openGlossPopManagerModal(onClose?: () => void): void {
     newEngineModel.value = existing?.modelName ?? ''
     newEngineUrl.value = existing?.url ?? ''
     newEngineKey.value = ''
-    newEngineKey.placeholder = '本地/局域网模型可留空，填写后加密保存'
+    newEngineKey.placeholder = t('本地/局域网模型可留空，填写后加密保存')
     newDisableThinking.checked = Boolean(existing?.disableThinking)
     syncNewEngineTypeFields()
     engineForm.hidden = false
@@ -555,12 +578,13 @@ export function openGlossPopManagerModal(onClose?: () => void): void {
     if (existing?.type === 'openai' && existing.url) {
       const hasKey = await getModelSecrets()?.hasModelKey(existing.url, existing.id).catch(() => false)
       if (hasKey) {
-        newEngineKey.placeholder = '已加密保存，留空继续使用'
+        newEngineKey.placeholder = t('已加密保存，留空继续使用')
       }
     }
   }
 
   function hideEngineForm(): void {
+    modelTools.reset()
     editingEngineId = null
     engineForm.hidden = true
     engineForm.style.display = 'none'
@@ -582,7 +606,7 @@ export function openGlossPopManagerModal(onClose?: () => void): void {
     const disableThinking = newDisableThinking.checked
 
     if (!name) {
-      engineFormMsg.textContent = '请填写引擎显示名称。'
+      engineFormMsg.textContent = t('请填写引擎显示名称。')
       return
     }
     if (type === 'openai') {
@@ -590,14 +614,14 @@ export function openGlossPopManagerModal(onClose?: () => void): void {
         if (!modelName) throw new Error()
         modelEndpoint(url)
       } catch {
-        engineFormMsg.textContent = '请填写有效的模型 ID 和 OpenAI 兼容 URL。'
+        engineFormMsg.textContent = t('请填写有效的模型 ID 和 OpenAI 兼容 URL。')
         return
       }
     } else {
       try {
         translationEndpoint(url)
       } catch {
-        engineFormMsg.textContent = '请输入 HTTPS 地址或本机/局域网 HTTP 地址。'
+        engineFormMsg.textContent = t('请输入 HTTPS 地址或本机/局域网 HTTP 地址。')
         return
       }
     }
@@ -606,14 +630,14 @@ export function openGlossPopManagerModal(onClose?: () => void): void {
     if (type === 'openai' && key) {
       const secrets = getModelSecrets()
       if (!secrets) {
-        engineFormMsg.textContent = '当前 Orca 构建未提供加密存储。'
+        engineFormMsg.textContent = t('当前 Orca 构建未提供加密存储。')
         return
       }
       saveEngineBtn.disabled = true
       try {
         await secrets.saveModelKey(url, key, id)
       } catch (error) {
-        engineFormMsg.textContent = error instanceof Error ? error.message : '无法保存 API Key。'
+        engineFormMsg.textContent = t(error instanceof Error ? error.message : '无法保存 API Key。')
         return
       } finally {
         saveEngineBtn.disabled = false
@@ -659,16 +683,15 @@ export function openGlossPopManagerModal(onClose?: () => void): void {
   const endpointInput = document.createElement('input')
   endpointInput.setAttribute('aria-label', 'LibreTranslate 服务地址')
   endpointInput.placeholder = defaultEndpoint
-  const sourceInput = document.createElement('input')
-  sourceInput.setAttribute('aria-label', '源语言代码')
-  sourceInput.placeholder = 'en'
-  const targetInput = document.createElement('input')
-  targetInput.setAttribute('aria-label', '目标语言代码')
-  targetInput.placeholder = 'zh'
+  const sourceInput = document.createElement('select')
+  sourceInput.setAttribute('aria-label', '源语言')
+  const targetInput = document.createElement('select')
+  targetInput.setAttribute('aria-label', '目标语言')
   const shortcutInput = document.createElement('input')
+  const uiLanguage = createLanguageSelect()
   shortcutInput.setAttribute('aria-label', '翻译快捷键')
   shortcutInput.placeholder = defaultShortcut
-  for (const el of [endpointInput, sourceInput, targetInput, shortcutInput]) {
+  for (const el of [endpointInput, sourceInput, targetInput, shortcutInput, uiLanguage]) {
     makeInputStyle(el)
   }
 
@@ -696,7 +719,7 @@ export function openGlossPopManagerModal(onClose?: () => void): void {
   generalFooter.style.gap = '8px'
   const saveGeneralBtn = document.createElement('button')
   saveGeneralBtn.type = 'submit'
-  saveGeneralBtn.textContent = '保存设置'
+  saveGeneralBtn.textContent = '保存'
   makeButtonStyle(saveGeneralBtn, true)
   const generalStatus = document.createElement('span')
   generalStatus.setAttribute('role', 'status')
@@ -705,6 +728,7 @@ export function openGlossPopManagerModal(onClose?: () => void): void {
 
   generalForm.append(
     generalTitle,
+    makeField('界面语言', uiLanguage),
     makeField('内置 LibreTranslate 服务地址', endpointInput),
     langGrid,
     makeField('默认翻译快捷键', shortcutInput),
@@ -715,11 +739,15 @@ export function openGlossPopManagerModal(onClose?: () => void): void {
   function syncGeneralFields(): void {
     const config = readConfig()
     endpointInput.value = config.endpoint
-    sourceInput.value = config.source
-    targetInput.value = config.target
+    selectLanguage(sourceInput, config.source, 'en')
+    selectLanguage(targetInput, config.target, 'zh')
     shortcutInput.value = readShortcut()
     autoCheck.checked = config.autoTranslateOnSelect
-    subtitle.textContent = `全局生效（与工作区无关）· 快捷键 ${readShortcut()} 默认使用当前选中引擎`
+    updateSubtitle()
+  }
+
+  function updateSubtitle(): void {
+    subtitle.textContent = `${t('全局生效（与工作区无关）· 快捷键')} ${readShortcut()} ${t('默认使用当前选中引擎')}`
   }
 
   generalForm.addEventListener('submit', (event) => {
@@ -727,14 +755,14 @@ export function openGlossPopManagerModal(onClose?: () => void): void {
     generalStatus.textContent = ''
     const chord = normalizeChord(shortcutInput.value)
     if (!chord) {
-      generalStatus.textContent = '快捷键格式无效，例如 Ctrl+Alt+F。'
+      generalStatus.textContent = t('快捷键格式无效，例如 Ctrl+Alt+F。')
       return
     }
     const endpoint = endpointInput.value.trim() || defaultEndpoint
     try {
       translationEndpoint(endpoint)
     } catch {
-      generalStatus.textContent = '请输入 HTTPS 地址或本机 HTTP 地址。'
+      generalStatus.textContent = t('请输入 HTTPS 地址或本机 HTTP 地址。')
       return
     }
     const config = readConfig()
@@ -745,7 +773,7 @@ export function openGlossPopManagerModal(onClose?: () => void): void {
     writeShortcut(chord)
     writeConfig(config)
     syncGeneralFields()
-    generalStatus.textContent = '已保存。'
+    generalStatus.textContent = t('已保存。')
   })
 
   // Section 4: Quick Test Translation (works even with no file or workspace open!)
@@ -791,12 +819,12 @@ export function openGlossPopManagerModal(onClose?: () => void): void {
     const text = testInput.value.trim()
     if (!text) return
     testRunBtn.disabled = true
-    testOutput.textContent = '正在翻译…'
+    testOutput.textContent = t('正在翻译…')
     try {
       const { translated } = await translateWithEngine(text)
       testOutput.textContent = translated
     } catch (error) {
-      testOutput.textContent = error instanceof Error ? error.message : '翻译失败。'
+      testOutput.textContent = t(error instanceof Error ? error.message : '翻译失败。')
     } finally {
       testRunBtn.disabled = false
     }
@@ -829,7 +857,7 @@ export function openGlossPopManagerModal(onClose?: () => void): void {
       const empty = document.createElement('div')
       empty.className = 'text-muted-foreground'
       empty.style.fontSize = '12px'
-      empty.textContent = '尚未添加自定义引擎。点击下方「+ 新增翻译引擎」可添加大模型或自托管翻译服务。'
+      empty.textContent = t('尚未添加自定义引擎。点击下方「+ 新增翻译引擎」可添加大模型或自托管翻译服务。')
       customList.append(empty)
     } else {
       for (const item of config.customEngines) {
@@ -846,7 +874,7 @@ export function openGlossPopManagerModal(onClose?: () => void): void {
         const nameLine = document.createElement('div')
         nameLine.style.fontSize = '13px'
         nameLine.style.fontWeight = '600'
-        nameLine.textContent = item.name + (config.engine === item.id ? '（当前默认）' : '')
+        nameLine.textContent = item.name + (config.engine === item.id ? t('（当前默认）') : '')
         const metaLine = document.createElement('div')
         metaLine.className = 'text-muted-foreground'
         metaLine.style.fontSize = '11px'
@@ -861,13 +889,13 @@ export function openGlossPopManagerModal(onClose?: () => void): void {
 
         const editBtn = document.createElement('button')
         editBtn.type = 'button'
-        editBtn.textContent = '编辑'
+        editBtn.textContent = t('编辑')
         makeButtonStyle(editBtn, false)
         editBtn.addEventListener('click', () => void showEngineForm(item))
 
         const delBtn = document.createElement('button')
         delBtn.type = 'button'
-        delBtn.textContent = '删除'
+        delBtn.textContent = t('删除')
         makeButtonStyle(delBtn, false)
         delBtn.addEventListener('click', async () => {
           const next = readConfig()
@@ -886,11 +914,23 @@ export function openGlossPopManagerModal(onClose?: () => void): void {
     }
   }
 
+  dialog.append(header, switchSection, customSection, generalForm, testSection)
+  const localizeDialog = bindMarkup(dialog)
+  localizeDialog()
   syncGeneralFields()
   renderEngines()
-
-  dialog.append(header, switchSection, customSection, generalForm, testSection)
   modalBackdrop.replaceChildren(dialog)
+  uiLanguage.onchange = () => {
+    localStorage.setItem(uiLanguageKey, uiLanguage.value)
+    setUiLanguage(uiLanguage.value)
+    localizeDialog()
+    updateSubtitle()
+    selectLanguage(sourceInput, sourceInput.value, 'en')
+    selectLanguage(targetInput, targetInput.value, 'zh')
+    syncNewEngineTypeFields()
+    renderEngines()
+    window.dispatchEvent(new Event(settingsChangedEvent))
+  }
   modalOpen = true
   modalBackdrop.hidden = false
   modalBackdrop.style.display = 'flex'

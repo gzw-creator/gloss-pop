@@ -46,7 +46,7 @@ orca plugin install gzw-creator/gloss-pop --approve <fingerprint>
 也可以固定到指定 Release 版本：
 
 ```bash
-orca plugin install gzw-creator/gloss-pop@v0.4.1
+orca plugin install gzw-creator/gloss-pop@v0.5.0
 ```
 
 ### 方式二：下载 Release 安装包离线安装
@@ -89,6 +89,14 @@ node native/apply.mjs "/path/to/orca-source"
 - **服务 URL**：OpenAI 兼容根地址（如 `https://api.openai.com/v1` 或本机/局域网 `http://127.0.0.1:8000/v1`），自动拼接 `/chat/completions`。
 - **API Key**：云端服务填写密钥（加密保存）；本机/局域网免鉴权服务（如 vLLM / Ollama）可**留空**。
 - **关闭思考模式**：如使用 Qwen3 等推理模型，建议勾选此项（自动附带 `chat_template_kwargs: { enable_thinking: false }`），直接输出干净译文。
+
+例如，局域网的 Qwen 服务可以填写显示名称 `本地 Qwen`、服务端模型 ID、`http://<服务器地址>:<端口>/v1`，然后勾选 **关闭思考模式**。服务未启用鉴权时，API Key 留空。点 **保存引擎并设为默认**，再在配置页面试翻。
+
+在 **通用设置** 的两个下拉菜单中可以分别选择源语言和目标语言。首次使用默认为 **英语（en）→ 简体中文（zh）**。可用组合取决于当前引擎和服务端已加载的语言模型。
+
+**通用设置 → 界面语言** 可在中文和 English 之间即时切换。界面语言与翻译语言独立保存。
+
+在 OpenAI 兼容引擎表单内，填好 URL 后点 **获取模型 / Fetch models**，从 `GET /models` 返回的列表选择模型，也可以手填 ID。点 **测试连接 / Test connection** 会用当前 URL、模型和 Key 发出一条简短的 `POST /chat/completions` 请求。两项操作都可在保存前执行。编辑已配置的引擎时，Key 留空会沿用同一地址的已保存密钥。
 
 ### 3. 启动本机免费 LibreTranslate（可选）
 

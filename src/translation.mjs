@@ -54,6 +54,53 @@ export function modelEndpoint(value) {
   return url
 }
 
+export async function inspectModel({ operation, url, modelName, key, disableThinking }, signal) {
+  if (operation !== 'models' && operation !== 'test') throw new Error('Invalid model operation.')
+  const endpoint = modelEndpoint(url)
+  const headers = { 'Content-Type': 'application/json' }
+  if (typeof key === 'string' && key.trim()) {
+    if (key.length > 4096 || /[\r\n]/.test(key)) throw new Error('API Key 格式无效。')
+    headers.Authorization = `Bearer ${key.trim()}`
+  }
+  const list = operation === 'models'
+  if (!list && !modelName?.trim()) throw new Error('请先填写模型名称。')
+  if (list) endpoint.pathname = endpoint.pathname.replace(/\/chat\/completions$/, '/models')
+  const timeout = AbortSignal.timeout(list ? 15000 : 45000)
+  let response
+  try {
+    response = await fetch(endpoint, {
+      headers,
+      redirect: 'error',
+      signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
+      ...(list ? {} : {
+        method: 'POST',
+        body: JSON.stringify({
+          model: modelName.trim(),
+          messages: [{ role: 'user', content: 'Reply with OK.' }],
+          temperature: 0,
+          max_tokens: 128,
+          ...(disableThinking ? { chat_template_kwargs: { enable_thinking: false } } : {})
+        })
+      })
+    })
+  } catch (error) {
+    if (signal?.aborted) throw error
+    throw new Error(timeout.aborted ? '连接测试超时。' : '无法连接模型服务，请检查 URL 和网络。')
+  }
+  if (response.status === 401 || response.status === 403) throw new Error('鉴权失败，请检查 API Key。')
+  if (!response.ok) throw new Error(`HTTP ${response.status}`)
+  const data = await response.json().catch(() => null)
+  if (list) {
+    if (!Array.isArray(data?.data)) throw new Error('服务未返回兼容的模型列表。')
+    return [...new Set(data.data.flatMap(item => typeof item?.id === 'string' && item.id.trim()
+      ? [item.id.trim()] : []))].sort()
+  }
+  if (!data?.choices?.some(choice => typeof choice.message?.content === 'string' && choice.message.content.trim())) {
+    throw new Error('模型未返回有效响应。')
+  }
+  return []
+}
+
 function cleanModelOutput(value) {
   if (typeof value !== 'string') return value
   return value.replace(/<think>[\s\S]*?<\/think>\s*/gi, '').trim()

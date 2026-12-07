@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { currentLanguage, languageChanged } from '../editor/monaco/i18n.js'
 import {
   getEngineLabel,
   glossPopIconUrl,
@@ -12,23 +13,29 @@ import {
 export function GlossPopStatusSegment(): React.JSX.Element {
   const [engineLabel, setEngineLabel] = useState(() => getEngineLabel(readConfig().engine))
   const [shortcut, setShortcut] = useState(() => readShortcut())
+  const [language, setLanguage] = useState(currentLanguage)
 
   useEffect(() => {
     const sync = () => {
       const config = readConfig()
       setEngineLabel(getEngineLabel(config.engine, config))
       setShortcut(readShortcut())
+      setLanguage(currentLanguage())
     }
     sync()
     window.addEventListener(settingsChangedEvent, sync)
     window.addEventListener('storage', sync)
+    window.addEventListener(languageChanged, sync)
     return () => {
       window.removeEventListener(settingsChangedEvent, sync)
       window.removeEventListener('storage', sync)
+      window.removeEventListener(languageChanged, sync)
     }
   }, [])
 
-  const tooltip = `Gloss Pop · 当前引擎：${engineLabel}（点击切换或新增引擎，快捷键 ${shortcut}）`
+  const tooltip = language === 'en'
+    ? `Gloss Pop · ${engineLabel} · Click to manage engines · ${shortcut}`
+    : `Gloss Pop · 当前引擎：${engineLabel}（点击切换或新增引擎，快捷键 ${shortcut}）`
 
   return (
     <Tooltip>
@@ -36,7 +43,7 @@ export function GlossPopStatusSegment(): React.JSX.Element {
         <button
           type="button"
           data-gloss-pop-status-bar=""
-          aria-label={`Gloss Pop，当前引擎 ${engineLabel}`}
+          aria-label={language === 'en' ? `Gloss Pop, active engine ${engineLabel}` : `Gloss Pop，当前引擎 ${engineLabel}`}
           className="inline-flex cursor-pointer items-center gap-1.5 rounded px-1.5 py-0.5 text-muted-foreground transition-colors hover:bg-accent/70 hover:text-foreground"
           onClick={() => openGlossPopManagerModal()}
         >

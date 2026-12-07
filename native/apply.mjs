@@ -35,6 +35,11 @@ if (!statusBar.includes(statusBarAnchor)) {
 }
 
 await copyFile(new URL('./gloss-pop-store.ts', import.meta.url), join(directory, 'gloss-pop-store.ts'))
+await copyFile(new URL('../src/languages.js', import.meta.url), join(directory, 'languages.js'))
+await copyFile(new URL('../src/languages.d.ts', import.meta.url), join(directory, 'languages.d.ts'))
+for (const name of ['i18n.js', 'i18n.d.ts', 'model-tools.js', 'model-tools.d.ts']) {
+  await copyFile(new URL(`../src/${name}`, import.meta.url), join(directory, name))
+}
 await copyFile(new URL('./gloss-pop-selection.ts', import.meta.url), join(directory, 'gloss-pop-selection.ts'))
 await copyFile(new URL('../assets/gloss-pop.png', import.meta.url), join(directory, 'gloss-pop-icon.png'))
 await copyFile(new URL('../src/translation.mjs', import.meta.url), join(directory, 'gloss-pop-translation.mjs'))
@@ -53,6 +58,7 @@ if (!appHandlers.includes('registerGlossPopSecrets()')) {
 }
 
 const bridgeBlock = `    contextBridge.exposeInMainWorld('glossPopSecrets', {
+      inspectModel: (input: unknown) => ipcRenderer.invoke('gloss-pop:inspect-model', input),
       hasModelKey: (url: string, engineId?: string) => ipcRenderer.invoke('gloss-pop:model-key-status', url, engineId),
       saveModelKey: (url: string, key: string, engineId?: string) =>
         ipcRenderer.invoke('gloss-pop:save-model-key', url, key, engineId),
@@ -82,9 +88,9 @@ const bridgeBlock = `    contextBridge.exposeInMainWorld('glossPopSecrets', {
     })`
 if (!preload.includes("'glossPopSecrets'")) {
   await writeFile(preloadPath, preload.replace(preloadAnchor, preloadAnchor + '\n' + bridgeBlock))
-} else if (!preload.includes('disableThinking?: boolean')) {
+} else if (!preload.includes("'gloss-pop:inspect-model'")) {
   const updatedPreload = preload.replace(
-    /    contextBridge\.exposeInMainWorld\('glossPopSecrets', \{[\s\S]*?\}\)/,
+    /    contextBridge\.exposeInMainWorld\('glossPopSecrets', \{[\s\S]*?\r?\n    \}\)/,
     bridgeBlock
   )
   await writeFile(preloadPath, updatedPreload)

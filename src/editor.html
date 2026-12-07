@@ -94,6 +94,7 @@
         </fieldset>
 
         <form id="settings-form">
+          <label class="field" data-ui-language></label>
           <label class="field">
             <span>内置 LibreTranslate 服务地址</span>
             <input id="cfg-endpoint" type="text" placeholder="http://127.0.0.1:5000">
@@ -101,11 +102,11 @@
           <div class="grid-2">
             <label class="field">
               <span>源语言</span>
-              <input id="cfg-source" type="text" placeholder="en">
+              <select id="cfg-source"></select>
             </label>
             <label class="field">
               <span>目标语言</span>
-              <input id="cfg-target" type="text" placeholder="zh">
+              <select id="cfg-target"></select>
             </label>
           </div>
           <label class="field">
@@ -117,7 +118,7 @@
             <span>划词后自动翻译</span>
           </label>
           <div class="modal-footer">
-            <button id="cfg-save" type="submit" class="toolbar-btn primary">保存通用设置</button>
+            <button id="cfg-save" type="submit" class="toolbar-btn primary">保存</button>
             <button id="cfg-cancel" type="button" class="toolbar-btn">关闭</button>
             <span id="cfg-error" role="status"></span>
           </div>

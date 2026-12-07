@@ -1,4 +1,7 @@
 import { defaultEndpoint, translationEndpoint } from './translation.mjs'
+import { selectLanguage } from './languages.js'
+import { installPluginLanguage, languageChanged, setUiLanguage, t } from './i18n.js'
+import { createModelTools } from './model-tools.js'
 
 const source = document.querySelector('#source')
 const mirror = document.querySelector('#mirror')
@@ -50,6 +53,7 @@ const defaultShortcut = 'Ctrl+Alt+F'
 
 let shortcut = defaultShortcut
 let state = { activeEngine: 'libretranslate', customEngines: [], keyStatus: {}, settings: {} }
+let refreshGeneration = 0
 let shownSelection
 let currentTranslationText = ''
 let pointerSelecting = false
@@ -68,7 +72,7 @@ function setShortcut(value) {
   const normalized = normalizeShortcut(value)
   shortcut = normalized || defaultShortcut
   shortcutLabel.textContent = shortcut
-  status.textContent = normalized ? '' : '快捷键格式无效，已使用默认键。'
+  status.textContent = normalized ? '' : t('快捷键格式无效，已使用默认键。')
 }
 
 function eventShortcut(event) {
@@ -141,7 +145,7 @@ function getSelectedRange() {
 function renderEngineSwitcher(activeId) {
   engineSwitcher.replaceChildren()
   const caption = document.createElement('span')
-  caption.textContent = '换引擎：'
+  caption.textContent = t('换引擎：')
   caption.style.opacity = '0.75'
   engineSwitcher.append(caption)
   for (const engine of allEngines()) {
@@ -179,8 +183,8 @@ function triggerTranslate(overrideEngineId, rangeOverride) {
   shownSelection = selection
   popupEngine.textContent = `Gloss Pop · ${labelForEngine(activeId)}`
   original.textContent = range.text
-  translation.textContent = '正在翻译…'
-  copyBtn.textContent = '复制译文'
+  translation.textContent = t('正在翻译…')
+  copyBtn.textContent = t('复制译文')
   copyBtn.disabled = true
   renderEngineSwitcher(activeId)
   popup.hidden = false
@@ -203,7 +207,7 @@ function triggerTranslate(overrideEngineId, rangeOverride) {
         copyBtn.disabled = false
       } else {
         currentTranslationText = ''
-        translation.textContent = result?.error || '翻译服务未返回译文。'
+        translation.textContent = result?.error ? t(result.error) : t('翻译服务未返回译文。')
         copyBtn.disabled = true
       }
       positionElementAtEnd(popup, range.end)
@@ -211,7 +215,7 @@ function triggerTranslate(overrideEngineId, rangeOverride) {
     .catch(() => {
       if (shownSelection !== selection) return
       currentTranslationText = ''
-      translation.textContent = '无法启动翻译服务，请检查 Gloss Pop 插件状态。'
+      translation.textContent = t('无法启动翻译服务，请检查 Gloss Pop 插件状态。')
       copyBtn.disabled = true
       positionElementAtEnd(popup, range.end)
     })
@@ -267,6 +271,7 @@ function syncNewTypeFields() {
   cfgNewModelField.hidden = !isOpenAI
   cfgNewKeyField.hidden = !isOpenAI
   cfgNewThinkingField.hidden = !isOpenAI
+  modelTools.setVisible(isOpenAI)
 }
 
 function openSettingsModal() {
@@ -276,8 +281,8 @@ function openSettingsModal() {
   cfgAddError.textContent = ''
   const s = state.settings || {}
   cfgEndpoint.value = s.endpoint || defaultEndpoint
-  cfgSource.value = s.source || 'en'
-  cfgTarget.value = s.target || 'zh'
+  selectLanguage(cfgSource, s.source, 'en')
+  selectLanguage(cfgTarget, s.target, 'zh')
   cfgShortcut.value = s.shortcut || defaultShortcut
   cfgAutoTranslate.checked = Boolean(s.autoTranslateOnSelect)
   syncNewTypeFields()
@@ -286,6 +291,7 @@ function openSettingsModal() {
 }
 
 function closeSettingsModal() {
+  modelTools.reset()
   settingsBackdrop.hidden = true
   source.focus()
 }
@@ -313,18 +319,18 @@ addEngineForm.addEventListener('submit', async event => {
       setAsDefault: true
     })
     if (res?.error) {
-      cfgAddError.textContent = res.error
+      cfgAddError.textContent = t(res.error)
       return
     }
     cfgNewName.value = ''
     cfgNewModel.value = ''
     cfgNewUrl.value = ''
     cfgNewKey.value = ''
-    cfgAddError.textContent = '已添加并设为默认引擎。'
+    cfgAddError.textContent = t('已添加并设为默认引擎。')
     await refreshState()
     renderModalPills()
   } catch (error) {
-    cfgAddError.textContent = error?.message || '添加引擎失败。'
+    cfgAddError.textContent = error?.message ? t(error.message) : t('添加引擎失败。')
   } finally {
     cfgAddSave.disabled = false
   }
@@ -336,27 +342,32 @@ settingsForm.addEventListener('submit', async event => {
   cfgError.textContent = ''
   const chord = normalizeShortcut(cfgShortcut.value)
   if (!chord) {
-    cfgError.textContent = '请输入类似 Ctrl+Alt+F 的组合键。'
+    cfgError.textContent = t('请输入类似 Ctrl+Alt+F 的组合键。')
     return
   }
   const endpoint = cfgEndpoint.value.trim() || defaultEndpoint
   try {
     translationEndpoint(endpoint)
   } catch {
-    cfgError.textContent = '请输入 HTTPS 服务地址，或本机 HTTP 地址。'
+    cfgError.textContent = t('请输入 HTTPS 服务地址，或本机 HTTP 地址。')
     return
+  }
+  const settings = {
+    endpoint,
+    source: cfgSource.value.trim() || 'en',
+    target: cfgTarget.value.trim() || 'zh',
+    shortcut: chord,
+    autoTranslateOnSelect: cfgAutoTranslate.checked
   }
   cfgSave.disabled = true
   try {
-    await window.orca.settings.set('endpoint', endpoint)
-    await window.orca.settings.set('source', cfgSource.value.trim() || 'en')
-    await window.orca.settings.set('target', cfgTarget.value.trim() || 'zh')
-    await window.orca.settings.set('shortcut', chord)
-    await window.orca.settings.set('autoTranslateOnSelect', cfgAutoTranslate.checked)
+    for (const [key, value] of Object.entries(settings)) {
+      await window.orca.settings.set(key, value)
+    }
     await refreshState()
-    cfgError.textContent = '已保存。'
+    cfgError.textContent = t('已保存。')
   } catch (error) {
-    cfgError.textContent = error?.message || '保存设置失败。'
+    cfgError.textContent = error?.message ? t(error.message) : t('保存设置失败。')
   } finally {
     cfgSave.disabled = false
   }
@@ -366,7 +377,7 @@ for (const btn of [translateNowBtn, quickTranslateBtn]) {
   btn.addEventListener('mousedown', event => event.preventDefault())
   btn.addEventListener('click', () => {
     if (!triggerTranslate()) {
-      status.textContent = '请先在文本中划选需要翻译的内容。'
+      status.textContent = t('请先在文本中划选需要翻译的内容。')
     }
   })
 }
@@ -381,13 +392,13 @@ copyBtn.addEventListener('click', async () => {
   if (!currentTranslationText) return
   try {
     await navigator.clipboard.writeText(currentTranslationText)
-    copyBtn.textContent = '已复制'
+    copyBtn.textContent = t('已复制')
     window.clearTimeout(copyResetTimer)
     copyResetTimer = window.setTimeout(() => {
-      copyBtn.textContent = '复制译文'
+      copyBtn.textContent = t('复制译文')
     }, 1500)
   } catch {
-    copyBtn.textContent = '复制失败'
+    copyBtn.textContent = t('复制失败')
   }
 })
 
@@ -402,7 +413,7 @@ source.addEventListener('contextmenu', event => {
       item.type = 'button'
       item.className = 'menu-item'
       item.setAttribute('role', 'menuitem')
-      item.textContent = `翻译选区 · ${engine.label}`
+      item.textContent = `${t('翻译选区')} · ${engine.label}`
       item.addEventListener('click', () => triggerTranslate(engine.id, range))
       contextMenu.append(item)
     }
@@ -414,7 +425,7 @@ source.addEventListener('contextmenu', event => {
   settingsItem.type = 'button'
   settingsItem.className = 'menu-item'
   settingsItem.setAttribute('role', 'menuitem')
-  settingsItem.textContent = 'Gloss Pop · 翻译引擎与设置'
+  settingsItem.textContent = t('Gloss Pop · 翻译引擎与设置')
   settingsItem.addEventListener('click', openSettingsModal)
   contextMenu.append(settingsItem)
 
@@ -507,7 +518,11 @@ document.querySelector('#close').addEventListener('click', () => {
 })
 
 async function refreshState() {
-  state = await window.orca.plugin.request('getState')
+  const generation = ++refreshGeneration
+  const next = await window.orca.plugin.request('getState')
+  if (generation !== refreshGeneration) return
+  state = next
+  setUiLanguage(state.settings?.uiLanguage)
   setShortcut(state.settings?.shortcut ?? defaultShortcut)
 }
 
@@ -534,7 +549,7 @@ async function connect() {
       : source.value
     session.change(text)
     session.flush().catch(() => {
-      status.textContent = 'Orca 未接受本次编辑。'
+      status.textContent = t('Orca 未接受本次编辑。')
     })
   })
   window.addEventListener('pagehide', () => session.dispose(), { once: true })
@@ -544,6 +559,23 @@ async function connect() {
   await refreshState()
 }
 
+installPluginLanguage(window.orca.settings)
+const modelTools = createModelTools({
+  read: () => ({
+    url: cfgNewUrl.value.trim(), modelName: cfgNewModel.value.trim(), key: cfgNewKey.value,
+    disableThinking: cfgNewDisableThinking.checked
+  }),
+  request: input => window.orca.plugin.request('inspectModel', input, { timeoutMs: 50000 }),
+  model: cfgNewModel,
+  status: cfgAddError
+})
+const engineForm = document.querySelector('#add-engine-form')
+engineForm.insertBefore(modelTools.root, engineForm.lastElementChild)
+for (const input of [cfgNewUrl, cfgNewKey]) input.addEventListener('input', modelTools.reset)
+window.addEventListener(languageChanged, () => {
+  selectLanguage(cfgSource, cfgSource.value, 'en')
+  selectLanguage(cfgTarget, cfgTarget.value, 'zh')
+})
 connect().catch(() => {
-  status.textContent = '无法连接 Orca 编辑器或读取插件设置。'
+  status.textContent = t('无法连接 Orca 编辑器或读取插件设置。')
 })

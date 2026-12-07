@@ -2,7 +2,8 @@ import { join } from 'node:path'
 import { app, ipcMain, type IpcMainInvokeEvent } from 'electron'
 import { PluginSecretsStore } from '../plugins/storage/plugin-secrets-store'
 import { isTrustedUIRenderer } from './ui'
-import { modelEndpoint, translateSelection } from './gloss-pop-translation.mjs'
+import { inspectModel, modelEndpoint, translateSelection } from './gloss-pop-translation.mjs'
+import type { ModelProbe } from './gloss-pop-translation.mjs'
 
 const credentialId = 'model-api-key'
 const activeModelRequests = new Map<string, AbortController>()
@@ -61,6 +62,16 @@ function readCredential(endpoint: string, engineId?: string): string | undefined
 }
 
 export function registerGlossPopSecrets(): void {
+  ipcMain.handle('gloss-pop:inspect-model', async (event, input: ModelProbe) => {
+    trusted(event)
+    try {
+      const endpoint = modelEndpoint(input.url).href
+      const key = input.key?.trim() || readCredential(endpoint, input.engineId)
+      return { models: await inspectModel({ ...input, url: endpoint, key }) }
+    } catch (error) {
+      return { error: error instanceof Error ? error.message : 'Invalid model request.' }
+    }
+  })
   ipcMain.handle('gloss-pop:model-key-status', (event, url: string, engineId?: string) => {
     trusted(event)
     return Boolean(readCredential(modelEndpoint(url).href, engineId))

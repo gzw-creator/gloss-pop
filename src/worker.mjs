@@ -1,4 +1,4 @@
-import { defaultEndpoint, modelEndpoint, translateSelection, translationEndpoint } from './translation.mjs'
+import { defaultEndpoint, inspectModel, modelEndpoint, translateSelection, translationEndpoint } from './translation.mjs'
 
 const credentialId = 'model-api-key'
 const enginesStorageKey = 'engines-v1'
@@ -72,13 +72,24 @@ async function updateStatusBar(orca) {
     await orca.host.call('statusBar.update', {
       id: statusBarId,
       text: `Gloss Pop · ${label}`,
-      tooltip: `Gloss Pop · 当前引擎：${label}（点击打开侧栏切换或新增引擎，快捷键 ${shortcut}）`,
+      tooltip: settings.uiLanguage === 'en'
+        ? `Gloss Pop · ${label} · Open the panel to manage engines · ${shortcut}`
+        : `Gloss Pop · 当前引擎：${label}（点击打开侧栏切换或新增引擎，快捷键 ${shortcut}）`,
       visible: true
     })
   } catch {}
 }
 
 export default function activate(orca) {
+  orca.panels.handle('inspectModel', async (input, { signal }) => {
+    try {
+      const url = modelEndpoint(input.url).href
+      const key = input.key?.trim() || await readModelKey(orca, url, input.engineId)
+      return { models: await inspectModel({ ...input, url, key }, signal) }
+    } catch (error) {
+      return { error: error.message }
+    }
+  })
   void updateStatusBar(orca)
   orca.settings.onDidChange(() => void updateStatusBar(orca))
   orca.storage.onDidChange(() => void updateStatusBar(orca))
@@ -104,6 +115,7 @@ export default function activate(orca) {
       customEngines,
       keyStatus,
       settings: {
+        uiLanguage: settings.uiLanguage || 'zh',
         endpoint: settings.endpoint || defaultEndpoint,
         source: settings.source || 'en',
         target: settings.target || 'zh',
