@@ -31,7 +31,9 @@
 
 ## 快速安装
 
-### 方式一：通过 Orca CLI 从 GitHub 直接安装（推荐）
+### 方式一：通过 Orca 插件目录 / CLI 直接安装（推荐）
+
+- **在 Orca 中一键打开**：[Open in Orca (Community Catalog)](https://orca.dev/plugins/gzw-creator.gloss-pop?catalog=community) · [查看插件页](https://www.onorca.dev/plugins/gzw-creator/gloss-pop)
 
 ```bash
 # 1. 从 GitHub 仓库安装（首次执行会输出权限说明与校验指纹）
@@ -44,7 +46,7 @@ orca plugin install gzw-creator/gloss-pop --approve <fingerprint>
 也可以固定到指定 Release 版本：
 
 ```bash
-orca plugin install gzw-creator/gloss-pop@v0.4.0
+orca plugin install gzw-creator/gloss-pop@v0.4.1
 ```
 
 ### 方式二：下载 Release 安装包离线安装
@@ -64,7 +66,7 @@ orca plugin install gzw-creator/gloss-pop@v0.4.0
 
 ### 方式三：原生 Source 编辑器补丁模式（支持全部可编辑文件无感划词）
 
-> **说明**：原版 Orca 1.4.290 的插件 API 暂未向外部插件开放内置 Monaco（Source）编辑器的实时选区与浮层接口，因此插件模式需在文件视图切换为 **Gloss Pop**（覆盖 32 种常见代码/文档扩展名与 8 种无后缀文件名）。
+> **说明**：原版 Orca 1.4.290 的插件 API 暂未向外部插件开放内置 Monaco（Source）编辑器的实时选区与浮层接口，因此插件模式需在文件视图切换为 **Gloss Pop**（覆盖 36 种常见代码/文档扩展名与 6 种无后缀文件名）。
 > 如需在 **Orca 原生 Source 编辑区**中对**任意可编辑文件**直接划词翻译，可使用本仓库提供的源码补丁：
 
 ```powershell

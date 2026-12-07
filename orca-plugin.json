@@ -1,11 +1,11 @@
 {
   "manifestVersion": 2,
   "id": "gloss-pop",
-  "publisher": "gzw-creator",
   "name": "Gloss Pop",
   "icon": "assets/gloss-pop.png",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "description": "Global workspace-independent selection translator with bottom status bar switcher, custom LLMs, and multi-engine support.",
+  "license": "MIT",
   "author": {
     "name": "gzw-creator",
     "url": "https://github.com/gzw-creator"
@@ -76,14 +76,23 @@
         "title": "Gloss Pop",
         "icon": "assets/gloss-pop.png",
         "extensions": [
-          ".txt", ".md", ".tex", ".bib", ".py", ".js", ".jsx", ".ts",
-          ".tsx", ".mjs", ".cjs", ".json", ".yaml", ".yml", ".toml", ".xml",
-          ".html", ".css", ".scss", ".c", ".h", ".cpp", ".hpp", ".java",
-          ".go", ".rs", ".sh", ".ps1", ".sql", ".csv", ".ini", ".log"
+          ".tex", ".bib", ".md", ".txt", ".json", ".yaml", ".yml", ".toml",
+          ".xml", ".csv", ".ini", ".log", ".html", ".css", ".scss"
         ],
         "filenames": [
-          "README", "LICENSE", "Makefile", "Dockerfile", "CMakeLists.txt",
-          ".gitignore", ".env", ".editorconfig"
+          "README", "LICENSE", "Makefile", "Dockerfile", ".gitignore", ".env"
+        ],
+        "priority": "option",
+        "entry": "src/editor.html"
+      },
+      {
+        "id": "gloss-pop-code",
+        "title": "Gloss Pop · Code",
+        "icon": "assets/gloss-pop.png",
+        "extensions": [
+          ".py", ".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs", ".c", ".h",
+          ".cpp", ".hpp", ".java", ".go", ".rs", ".sh", ".ps1", ".sql",
+          ".rb", ".php", ".kt", ".swift"
         ],
         "priority": "option",
         "entry": "src/editor.html"
