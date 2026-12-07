@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Gloss Pop</title>
+    <link rel="stylesheet" href="./panel.css">
+  </head>
+  <body>
+    <main class="container">
+      <header class="header">
+        <img class="brand-icon" src="../assets/gloss-pop.png" alt="" width="28" height="28">
+        <div>
+          <h1>Gloss Pop · 翻译引擎与配置</h1>
+          <p class="subtitle">全局生效（与工作区无关）· 快捷键 <kbd id="shortcut-badge">Ctrl+Alt+F</kbd> 默认使用当前选中引擎</p>
+        </div>
+      </header>
+
+      <section class="card">
+        <h2>当前选中引擎（点击即时切换）</h2>
+        <div id="engine-pills" class="pills"></div>
+      </section>
+
+      <section class="card">
+        <div class="section-row">
+          <h2>自定义翻译引擎 / 大模型</h2>
+          <button id="add-engine-btn" type="button">+ 新增翻译引擎</button>
+        </div>
+        <div id="custom-list" class="engine-list"></div>
+
+        <form id="engine-form" class="sub-form" hidden>
+          <label class="field">
+            <span>引擎类型</span>
+            <select id="new-type">
+              <option value="openai">OpenAI 兼容大模型（DeepSeek / OpenAI / Qwen 等）</option>
+              <option value="libretranslate">自定义 LibreTranslate 服务</option>
+            </select>
+          </label>
+          <label class="field">
+            <span>引擎显示名称</span>
+            <input id="new-name" type="text" placeholder="例如 DeepSeek / GPT-4o-mini / 自建翻译">
+          </label>
+          <label class="field" id="new-model-field">
+            <span>模型 ID（Model Name）</span>
+            <input id="new-model" type="text" placeholder="例如 deepseek-chat / gpt-4o-mini">
+          </label>
+          <label class="field">
+            <span>服务 URL</span>
+            <input id="new-url" type="text" placeholder="例如 https://api.openai.com/v1">
+          </label>
+          <label class="field" id="new-key-field">
+            <span>API Key（本地/局域网模型可留空）</span>
+            <input id="new-key" type="password" autocomplete="off" placeholder="本地/局域网模型可留空，填写后加密保存">
+          </label>
+          <label class="checkbox-field" id="new-thinking-field">
+            <input id="new-disable-thinking" type="checkbox">
+            <span>关闭思考模式（enable_thinking: false，适用于 Qwen3 等模型）</span>
+          </label>
+          <div class="actions">
+            <button id="save-engine-btn" type="submit" class="primary">保存引擎并设为默认</button>
+            <button id="cancel-engine-btn" type="button">取消</button>
+            <span id="engine-form-status" class="status" role="status"></span>
+          </div>
+        </form>
+      </section>
+
+      <form id="general-form" class="card">
+        <h2>通用设置</h2>
+        <label class="field">
+          <span>内置 LibreTranslate 服务地址</span>
+          <input id="endpoint" type="text" placeholder="http://127.0.0.1:5000">
+        </label>
+        <div class="grid-2">
+          <label class="field">
+            <span>源语言</span>
+            <input id="source-lang" type="text" placeholder="en">
+          </label>
+          <label class="field">
+            <span>目标语言</span>
+            <input id="target-lang" type="text" placeholder="zh">
+          </label>
+        </div>
+        <label class="field">
+          <span>默认翻译快捷键</span>
+          <input id="shortcut" type="text" placeholder="Ctrl+Alt+F">
+        </label>
+        <label class="checkbox-field">
+          <input id="auto-translate" type="checkbox">
+          <span>划词后自动翻译（关闭时显示快捷翻译条）</span>
+        </label>
+        <div class="actions">
+          <button id="save-general-btn" type="submit" class="primary">保存通用设置</button>
+          <span id="save-status" class="status" role="status"></span>
+        </div>
+      </form>
+
+      <section class="card">
+        <h2>快速测试当前引擎</h2>
+        <textarea id="test-input" rows="3" placeholder="输入文本测试当前选中的翻译引擎…">We propose a robust method that improves translation readability across technical documents.</textarea>
+        <div class="actions">
+          <button id="test-btn" type="button" class="primary">使用当前引擎翻译</button>
+          <button id="copy-test-btn" type="button" disabled>复制译文</button>
+        </div>
+        <div id="test-output" class="translation-output" role="status"></div>
+      </section>
+    </main>
+    <script type="module" src="./panel.js"></script>
+  </body>
+</html>

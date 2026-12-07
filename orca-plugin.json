@@ -1,0 +1,93 @@
+{
+  "manifestVersion": 2,
+  "id": "gloss-pop",
+  "publisher": "gzw-creator",
+  "name": "Gloss Pop",
+  "icon": "assets/gloss-pop.png",
+  "version": "0.4.0",
+  "description": "Global workspace-independent selection translator with bottom status bar switcher, custom LLMs, and multi-engine support.",
+  "author": {
+    "name": "gzw-creator",
+    "url": "https://github.com/gzw-creator"
+  },
+  "repository": "https://github.com/gzw-creator/gloss-pop",
+  "engines": { "orca": ">=1.4.248" },
+  "execution": "trusted-worker",
+  "main": "src/worker.mjs",
+  "pluginApi": 1,
+  "capabilities": [{ "kind": "settings:own" }, { "kind": "secrets:own" }, { "kind": "storage:own" }],
+  "contributes": {
+    "commands": [
+      {
+        "id": "gloss-pop.open",
+        "title": "Gloss Pop · 打开引擎切换与配置面板",
+        "when": "global",
+        "action": "sidebar.right.toggle"
+      }
+    ],
+    "statusBarItems": [
+      {
+        "id": "gloss-pop-status",
+        "text": "Gloss Pop · LibreTranslate",
+        "icon": "globe",
+        "tooltip": "点击打开 Gloss Pop 切换翻译引擎或配置新引擎（默认快捷键 Ctrl+Alt+F）",
+        "command": "gloss-pop.open"
+      }
+    ],
+    "settings": [
+      {
+        "key": "engine",
+        "title": "Default translation engine",
+        "description": "Built-in engine or select any custom engine from the Gloss Pop panel.",
+        "type": "string",
+        "enum": ["libretranslate", "mymemory"],
+        "enumLabels": ["LibreTranslate", "MyMemory"],
+        "default": "libretranslate"
+      },
+      { "key": "endpoint", "title": "LibreTranslate server URL", "type": "string", "default": "http://127.0.0.1:5000" },
+      { "key": "source", "title": "Source language code", "type": "string", "default": "en" },
+      { "key": "target", "title": "Target language code", "type": "string", "default": "zh" },
+      {
+        "key": "shortcut",
+        "title": "Translation shortcut",
+        "description": "Example: Ctrl+Alt+F or Ctrl+Shift+U. Use Ctrl, Alt, Shift, or Meta and a letter or digit.",
+        "type": "string",
+        "default": "Ctrl+Alt+F"
+      },
+      {
+        "key": "autoTranslateOnSelect",
+        "title": "Auto-translate on selection",
+        "description": "Automatically translate selected text after mouse release.",
+        "type": "boolean",
+        "default": false
+      }
+    ],
+    "panels": [
+      {
+        "id": "gloss-pop-settings",
+        "title": "Gloss Pop",
+        "icon": "globe",
+        "entry": "src/panel.html"
+      }
+    ],
+    "customEditors": [
+      {
+        "id": "gloss-pop",
+        "title": "Gloss Pop",
+        "icon": "assets/gloss-pop.png",
+        "extensions": [
+          ".txt", ".md", ".tex", ".bib", ".py", ".js", ".jsx", ".ts",
+          ".tsx", ".mjs", ".cjs", ".json", ".yaml", ".yml", ".toml", ".xml",
+          ".html", ".css", ".scss", ".c", ".h", ".cpp", ".hpp", ".java",
+          ".go", ".rs", ".sh", ".ps1", ".sql", ".csv", ".ini", ".log"
+        ],
+        "filenames": [
+          "README", "LICENSE", "Makefile", "Dockerfile", "CMakeLists.txt",
+          ".gitignore", ".env", ".editorconfig"
+        ],
+        "priority": "option",
+        "entry": "src/editor.html"
+      }
+    ]
+  }
+}
